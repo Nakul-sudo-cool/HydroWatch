@@ -425,6 +425,35 @@ async function main() {
     }
   });
 
+  await runTest('R3: VISION_RESPONSE_SCHEMA & multi-anchor/vehicle consensus calibration', async () => {
+    const props = vision.VISION_RESPONSE_SCHEMA.properties;
+    assert.ok(props.visibleSubmergedParts, 'Schema must include visibleSubmergedParts');
+    assert.ok(props.waterLineDescription, 'Schema must include waterLineDescription');
+    assert.ok(props.secondaryAnchors, 'Schema must include secondaryAnchors');
+    assert.ok(props.detectedVehicles, 'Schema must include detectedVehicles');
+
+    const vehicles = vision.normalizeDetectedVehicles([
+      { vehicleType: 'two-wheeler', submersionStage: 'axle_hub', estimatedSubmersionPercent: 48.6, isStalled: true },
+      { vehicleType: 'invalid_type', submersionStage: 'unknown_stage', estimatedSubmersionPercent: 150, isStalled: 0 }
+    ]);
+    assert.equal(vehicles.length, 2);
+    assert.equal(vehicles[0].vehicleType, 'two-wheeler');
+    assert.equal(vehicles[0].estimatedSubmersionPercent, 49);
+    assert.equal(vehicles[0].isStalled, true);
+    assert.equal(vehicles[1].vehicleType, 'sedan');
+    assert.equal(vehicles[1].submersionStage, 'tire_bottom');
+    assert.equal(vehicles[1].estimatedSubmersionPercent, 100);
+
+    // Primary anchor curb_sidewalk (15 cm * 1.0 = 15 cm) pulled upward by secondary car_wheel_half (31 cm) and door_sill (38 cm)
+    const consensusRatio = vision.computeConsensusRatio({
+      anchorKey: 'curb_sidewalk',
+      baseRatio: 1.0,
+      secondaryAnchors: [{ anchor: 'car_wheel_half', submersionRatio: 1.0, confidence: 0.9 }],
+      detectedVehicles: [vehicles[0]]
+    });
+    assert.ok(consensusRatio > 1.0, `Expected consensusRatio > 1.0, got ${consensusRatio}`);
+  });
+
   await runTest('R3: checkOllamaStatus & live qwen3.5:4b structured JSON vision', async () => {
     const status = await vision.checkOllamaStatus(2500);
     assert.equal(typeof status.online, 'boolean');
