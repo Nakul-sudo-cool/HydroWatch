@@ -4,7 +4,10 @@ A Bengaluru-focused urban flood monitoring and reference-calibrated depth analys
 
 ## Key Features
 - **Reference-Object Depth Calibration (`lib/depth-calibration.js`):** Estimates water depth (cm & inches) from urban visual anchors (`pedestrian_ankle`, `curb_sidewalk`, `car_wheel_half`, `pedestrian_knee`, `car_bumper`, `suv_door_sill`, etc.).
-- **Local Vision AI + Seamless Fallback (`lib/ollama-vision.js`):** Integrates local Ollama (`qwen3.5:4b` vision model) with structured JSON schema output and automatic fallback to the built-in deterministic heuristic engine.
+- **3-Engine Analysis Selector (`lib/ollama-vision.js` & `lib/gemini-vision.js`):**
+  - **Local Qwen (`qwen3.5:4b` via Ollama):** Structured chain-of-thought JSON schema, per-vehicle submersion classification, and multi-anchor consensus.
+  - **Gemini API (`gemini-3.5-flash-lite`):** Free-tier cloud vision via Google AI Studio (`GEMINI_API_KEY` env var or UI input).
+  - **Heuristic (Offline Deterministic):** Built-in calibration engine with automatic seamless fallback if Ollama or Gemini is unavailable.
 - **4 Bengaluru Flood Presets (`lib/sample-data.js` & `public/samples/`):**
   - **Koramangala** (Minimal, ~8 cm)
   - **Silk Board** (Moderate, ~23 cm)
@@ -15,29 +18,35 @@ A Bengaluru-focused urban flood monitoring and reference-calibrated depth analys
 
 ## Quick Start
 
-### 1. (Optional) Start Local Ollama Vision Model
-```powershell
-ollama serve
-```
-*(Requires `qwen3.5:4b`. If Ollama is not running, HydroWatch automatically uses the built-in deterministic calibration engine.)*
+### 1. (Optional) Configure a Vision Model
+- **Local Ollama (`qwen3.5:4b`):**
+  ```powershell
+  ollama serve
+  ```
+- **Gemini API (`gemini-3.5-flash-lite`):**  
+  Create a free API key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and either paste it into the UI or set it before starting:
+  ```powershell
+  $env:GEMINI_API_KEY="your-api-key"
+  ```
+*(If neither is configured, HydroWatch automatically uses the built-in deterministic heuristic engine.)*
 
 ### 2. Start the Server
 ```powershell
-npm start
+node server.js
 ```
 Open **http://localhost:3000** in your browser.
 
 ## Running Tests
 ```powershell
-# Unit & contract tests (36 checks)
+# Unit & contract tests (38 checks)
 npm run test:unit
 
-# Full E2E verification suite (Tiers 1–5)
+# Full E2E verification suite (Tiers 1–5, 143 checks)
 npm test
 ```
 
 ## Project Structure
 - `server.js` — Node.js HTTP server & REST API
-- `lib/` — Depth calibration engine, Ollama vision integration, and Bengaluru sample presets
+- `lib/` — Depth calibration engine, Ollama `qwen3.5:4b` vision, Gemini API vision, and Bengaluru sample presets
 - `public/` — Emergency Command Center web UI and bundled sample JPEGs (`public/samples/`)
 - `test/` — Unit tests (`unit_m1.js`, `unit_m2.js`, `unit_m3.js`) and E2E verification suite (`verify_analyzer.js`, `e2e/`)
