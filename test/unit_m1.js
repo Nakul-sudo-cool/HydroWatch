@@ -454,6 +454,30 @@ async function main() {
     assert.ok(consensusRatio > 1.0, `Expected consensusRatio > 1.0, got ${consensusRatio}`);
   });
 
+  await runTest('R3: engineMode=gemini falls back cleanly when API key is missing and strips additionalProperties', async () => {
+    const gemini = require('../lib/gemini-vision');
+    assert.equal(gemini.detectMimeType('/9j/abc'), 'image/jpeg');
+    assert.equal(gemini.detectMimeType('iVBORabc'), 'image/png');
+    const cleaned = gemini.buildGeminiResponseSchema(vision.VISION_RESPONSE_SCHEMA);
+    assert.equal('additionalProperties' in cleaned, false);
+
+    const b64 = sampleData.loadSampleImageBase64('koramangala');
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const res = await vision.analyzeFloodImage({
+        imageBase64: b64,
+        sampleMeta: sampleData.getSampleById('koramangala'),
+        engineMode: 'gemini'
+      });
+      assertUnifiedSchema(res, true);
+      assert.equal(res.analysisSource, 'deterministic-heuristic');
+      assert.match(res.fallbackReason, /Gemini API key/i);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
   await runTest('R3: checkOllamaStatus & live qwen3.5:4b structured JSON vision', async () => {
     const status = await vision.checkOllamaStatus(2500);
     assert.equal(typeof status.online, 'boolean');

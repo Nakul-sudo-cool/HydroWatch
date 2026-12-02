@@ -314,6 +314,8 @@ function createServer(options = {}) {
           activeVisionModel: ollamaStatus.activeVisionModel || null,
           qwenVisionAvailable: Boolean(ollamaStatus.qwenVisionAvailable),
           installedModels: ollamaStatus.models || [],
+          geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+          availableEngines: ['heuristic', 'qwen', 'gemini'],
           fallbackEngine: 'deterministic-reference-calibration-v1',
           referenceAnchors: REFERENCE_ANCHORS
         });
@@ -414,6 +416,18 @@ function createServer(options = {}) {
 
         const model =
           typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined;
+        const engineMode =
+          typeof body.engineMode === 'string' && body.engineMode.trim()
+            ? body.engineMode.trim().toLowerCase()
+            : undefined;
+        const geminiApiKey =
+          typeof body.geminiApiKey === 'string' && body.geminiApiKey.trim()
+            ? body.geminiApiKey.trim()
+            : undefined;
+        const geminiModel =
+          typeof body.geminiModel === 'string' && body.geminiModel.trim()
+            ? body.geminiModel.trim()
+            : undefined;
         const forceHeuristic = body.forceHeuristic === true || body.forceHeuristic === 'true';
         const timeoutMs = clampTimeoutMs(body.timeoutMs);
 
@@ -430,6 +444,9 @@ function createServer(options = {}) {
                 ? parsedRatio
                 : undefined,
             model,
+            engineMode,
+            geminiApiKey,
+            geminiModel,
             forceHeuristic,
             timeoutMs,
             ollamaUrl: getOllamaUrl()

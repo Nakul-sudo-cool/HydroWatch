@@ -1164,6 +1164,9 @@
       dropzone: document.getElementById('dropzone'),
       fileInput: document.getElementById('file-input'),
       anchorHintSelect: document.getElementById('anchor-hint-select'),
+      engineModeSelect: document.getElementById('engine-mode-select'),
+      geminiKeyGroup: document.getElementById('gemini-key-group'),
+      geminiApiKeyInput: document.getElementById('gemini-api-key-input'),
       forceHeuristicToggle: document.getElementById('force-heuristic-toggle'),
       settingsDirtyBadge: document.getElementById('settings-dirty-badge'),
       reanalyzeBtn: document.getElementById('reanalyze-btn'),
@@ -1225,6 +1228,8 @@
       fileLoadSeq: 0,
       analysis: null,
       anchorHint: '',
+      engineMode: 'qwen',
+      geminiApiKey: '',
       forceHeuristic: false,
       layers: { water: true, reference: true, hazard: true, vehicle: true },
       hoveredBoxId: null,
@@ -1810,9 +1815,19 @@
     }
 
     function buildCurrentPayload(overrideHeuristic) {
+      const effectiveMode =
+        overrideHeuristic === true
+          ? 'heuristic'
+          : overrideHeuristic === false && state.engineMode === 'heuristic'
+          ? 'qwen'
+          : state.engineMode;
       const payload = {
-        forceHeuristic: typeof overrideHeuristic === 'boolean' ? overrideHeuristic : state.forceHeuristic
+        engineMode: effectiveMode,
+        forceHeuristic: effectiveMode === 'heuristic'
       };
+      if (effectiveMode === 'gemini' && state.geminiApiKey && state.geminiApiKey.trim()) {
+        payload.geminiApiKey = state.geminiApiKey.trim();
+      }
       if (state.anchorHint) {
         payload.anchorHint = state.anchorHint;
       }
@@ -1984,12 +1999,18 @@
       if (state.lastAnalyzePayload) runAnalysis(state.lastAnalyzePayload);
     });
     els.alertHeuristicBtn.addEventListener('click', () => {
+      state.engineMode = 'heuristic';
       state.forceHeuristic = true;
+      if (els.engineModeSelect) els.engineModeSelect.value = 'heuristic';
+      if (els.geminiKeyGroup) els.geminiKeyGroup.hidden = true;
       els.forceHeuristicToggle.checked = true;
       runAnalysis(buildCurrentPayload(true));
     });
     els.abortToHeuristicBtn.addEventListener('click', () => {
+      state.engineMode = 'heuristic';
       state.forceHeuristic = true;
+      if (els.engineModeSelect) els.engineModeSelect.value = 'heuristic';
+      if (els.geminiKeyGroup) els.geminiKeyGroup.hidden = true;
       els.forceHeuristicToggle.checked = true;
       runAnalysis(buildCurrentPayload(true));
     });
@@ -2030,8 +2051,30 @@
       if (state.loadedImage) els.settingsDirtyBadge.hidden = false;
     });
 
+    if (els.engineModeSelect) {
+      els.engineModeSelect.addEventListener('change', () => {
+        state.engineMode = els.engineModeSelect.value || 'qwen';
+        state.forceHeuristic = state.engineMode === 'heuristic';
+        els.forceHeuristicToggle.checked = state.forceHeuristic;
+        if (els.geminiKeyGroup) {
+          els.geminiKeyGroup.hidden = state.engineMode !== 'gemini';
+        }
+        if (state.loadedImage) els.settingsDirtyBadge.hidden = false;
+      });
+    }
+
+    if (els.geminiApiKeyInput) {
+      els.geminiApiKeyInput.addEventListener('input', () => {
+        state.geminiApiKey = els.geminiApiKeyInput.value;
+        if (state.loadedImage) els.settingsDirtyBadge.hidden = false;
+      });
+    }
+
     els.forceHeuristicToggle.addEventListener('change', () => {
       state.forceHeuristic = els.forceHeuristicToggle.checked;
+      state.engineMode = state.forceHeuristic ? 'heuristic' : 'qwen';
+      if (els.engineModeSelect) els.engineModeSelect.value = state.engineMode;
+      if (els.geminiKeyGroup) els.geminiKeyGroup.hidden = state.engineMode !== 'gemini';
       if (state.loadedImage) els.settingsDirtyBadge.hidden = false;
     });
 

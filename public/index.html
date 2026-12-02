@@ -88,7 +88,21 @@
             </select>
           </div>
 
-          <label class="switch-control" for="force-heuristic-toggle">
+          <div class="control-group">
+            <label for="engine-mode-select">Analysis Engine</label>
+            <select id="engine-mode-select" name="engineMode">
+              <option value="qwen">Local Qwen (qwen3.5:4b)</option>
+              <option value="gemini">Gemini API (gemini-2.5-flash)</option>
+              <option value="heuristic">Heuristic (Offline Deterministic)</option>
+            </select>
+          </div>
+
+          <div id="gemini-key-group" class="control-group" hidden>
+            <label for="gemini-api-key-input">Gemini API Key (Free Tier)</label>
+            <input id="gemini-api-key-input" type="password" placeholder="Paste Gemini API key (or set GEMINI_API_KEY)" autocomplete="off">
+          </div>
+
+          <label class="switch-control" for="force-heuristic-toggle" hidden>
             <input id="force-heuristic-toggle" type="checkbox" role="switch">
             <span class="switch-track" aria-hidden="true"></span>
             <span class="switch-text">Force Heuristic</span>
