@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HydroWatch — Bengaluru Urban Flood Command Center</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-workspace">Skip to command workspace</a>
+
+  <header class="ops-header" role="banner">
+    <div class="brand-block">
+      <span class="radar-dot" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>HYDROWATCH <span class="brand-tag">BLR-OPS</span></h1>
+        <p class="brand-subtitle">BBMP Urban Flood Resilience // Reference-Calibrated Depth Analyzer</p>
+      </div>
+    </div>
+
+    <div class="telemetry-status-bar" aria-live="polite">
+      <span id="engine-status-pill" class="status-pill status-checking" data-state="checking">
+        <span class="status-led" aria-hidden="true"></span>
+        <span class="status-label">CHECKING ENGINE...</span>
+      </span>
+      <span id="active-model-pill" class="meta-pill">Model: --</span>
+      <span id="last-poll-readout" class="meta-pill">Poll: --:--:--</span>
+      <button id="refresh-health-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Refresh backend and Ollama health status">
+        Refresh Health
+      </button>
+    </div>
+  </header>
+
+  <div id="global-alert" class="alert-banner" role="alert" aria-live="assertive" hidden>
+    <div class="alert-content">
+      <span class="alert-badge">ALERT</span>
+      <span id="global-alert-message" class="alert-message"></span>
+    </div>
+    <div class="alert-actions">
+      <button id="alert-retry-btn" class="btn btn-sm btn-primary" type="button" hidden>Retry</button>
+      <button id="alert-heuristic-btn" class="btn btn-sm btn-warning" type="button" hidden>Try Heuristic Mode</button>
+      <button id="alert-dismiss-btn" class="btn btn-sm btn-ghost" type="button" aria-label="Dismiss alert">Dismiss</button>
+    </div>
+  </div>
+
+  <main id="main-workspace" class="command-grid">
+    <!-- LEFT COLUMN: Visual Command Deck -->
+    <section class="visual-deck" aria-label="Flood Imagery and Interactive Canvas">
+      <!-- 1-Click Bengaluru Presets -->
+      <section class="panel presets-panel" aria-labelledby="presets-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="presets-heading">Bengaluru Flood Presets</h2>
+            <span id="presets-status-hint" class="panel-hint">1-click corridor telemetry</span>
+          </div>
+          <span class="panel-code">SEC-01 // PRESETS</span>
+        </div>
+        <div id="preset-grid" class="preset-grid" role="list" aria-label="Bengaluru flood preset locations">
+          <div class="preset-skeleton">Loading Bengaluru presets...</div>
+        </div>
+      </section>
+
+      <!-- Upload & Calibration Controls -->
+      <section class="panel controls-panel" aria-labelledby="upload-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="upload-heading">Field Photo Ingestion &amp; Calibration</h2>
+            <span class="panel-hint">Upload street-level photo or override reference anchor</span>
+          </div>
+          <span class="panel-code">SEC-02 // INGEST</span>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-describedby="dropzone-hint">
+          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/*" hidden>
+          <div class="dropzone-icon" aria-hidden="true">&#8679;</div>
+          <div class="dropzone-copy">
+            <strong>Drop flood photo here or click to browse</strong>
+            <span id="dropzone-hint">JPEG, PNG, or WebP &bull; Auto-scaled if &gt;8 MB (15 MB JSON limit)</span>
+          </div>
+        </div>
+
+        <div class="calibration-toolbar">
+          <div class="control-group">
+            <label for="anchor-hint-select">Reference Anchor Hint</label>
+            <select id="anchor-hint-select" name="anchorHint">
+              <option value="">Auto-Detect Reference Anchor</option>
+            </select>
+          </div>
+
+          <label class="switch-control" for="force-heuristic-toggle">
+            <input id="force-heuristic-toggle" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Force Heuristic</span>
+          </label>
+
+          <div class="toolbar-actions">
+            <span id="settings-dirty-badge" class="dirty-badge" hidden>Params changed</span>
+            <button id="reanalyze-btn" class="btn btn-primary" type="button" disabled>Re-analyze</button>
+            <button id="clear-btn" class="btn btn-ghost" type="button" hidden>Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Canvas Overlay Stage -->
+      <section class="panel canvas-panel" aria-labelledby="canvas-heading">
+        <div class="canvas-header">
+          <div class="canvas-title-wrap">
+            <h2 id="canvas-heading">Depth Calibration Viewport</h2>
+            <span id="active-source-caption" class="source-caption">No flood photo loaded</span>
+          </div>
+
+          <div class="layer-toggles" role="group" aria-label="Canvas Overlay Layers">
+            <label class="layer-chip" data-layer="water">
+              <input id="layer-water" type="checkbox" data-layer="water" checked>
+              <span class="swatch swatch-water" aria-hidden="true"></span>
+              <span>Water Surface</span>
+            </label>
+            <label class="layer-chip" data-layer="reference">
+              <input id="layer-reference" type="checkbox" data-layer="reference" checked>
+              <span class="swatch swatch-ref" aria-hidden="true"></span>
+              <span>Anchors</span>
+              <span id="count-reference" class="layer-count">0</span>
+            </label>
+            <label class="layer-chip" data-layer="hazard">
+              <input id="layer-hazard" type="checkbox" data-layer="hazard" checked>
+              <span class="swatch swatch-hazard" aria-hidden="true"></span>
+              <span>Hazards</span>
+              <span id="count-hazard" class="layer-count">0</span>
+            </label>
+            <label class="layer-chip" data-layer="vehicle">
+              <input id="layer-vehicle" type="checkbox" data-layer="vehicle" checked>
+              <span class="swatch swatch-vehicle" aria-hidden="true"></span>
+              <span>Vehicles</span>
+              <span id="count-vehicle" class="layer-count">0</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="canvas-stage" class="canvas-stage">
+          <div id="canvas-empty-state" class="canvas-empty-state">
+            <div class="empty-crosshair" aria-hidden="true">+</div>
+            <p class="empty-title">Awaiting Flood Imagery</p>
+            <p class="empty-subtitle">Select a Bengaluru preset above or drop a street-level photo to calibrate water depth, vehicle clearance, and hazards.</p>
+          </div>
+
+          <canvas id="flood-canvas" aria-label="Interactive flood depth overlay canvas"></canvas>
+
+          <div id="canvas-tooltip" class="canvas-tooltip" role="tooltip" hidden></div>
+
+          <div id="canvas-loading" class="canvas-loading" role="status" aria-live="polite" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p id="loading-stage-text" class="loading-stage-text">Analyzing flood depth...</p>
+            <p id="loading-subtext" class="loading-subtext">Running reference-object calibration pipeline</p>
+            <button id="abort-to-heuristic-btn" class="btn btn-sm btn-warning" type="button" hidden>
+              Use Heuristic Fallback Now
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-footer">
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch swatch-water" aria-hidden="true"></i> Estimated Water Surface</span>
+            <span class="legend-item"><i class="swatch swatch-ref" aria-hidden="true"></i> Reference Anchor</span>
+            <span class="legend-item"><i class="swatch swatch-hazard" aria-hidden="true"></i> Secondary Hazard</span>
+            <span class="legend-item"><i class="swatch swatch-vehicle" aria-hidden="true"></i> Vehicle Marker</span>
+          </div>
+          <span id="spatial-note" class="spatial-note">Hover or click markers to inspect</span>
+        </div>
+      </section>
+    </section>
+
+    <!-- RIGHT COLUMN: Telemetry & Action Deck -->
+    <aside class="telemetry-deck" aria-label="Flood Depth Telemetry and Advisories" aria-live="polite">
+      <!-- Depth & Severity Hero -->
+      <section class="panel metric-hero-panel" aria-labelledby="telemetry-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="telemetry-heading">Depth &amp; Severity Telemetry</h2>
+          </div>
+          <span class="panel-code">TELEMETRY // LIVE</span>
+        </div>
+
+        <div class="source-provenance-row">
+          <span id="analysis-source-badge" class="provenance-badge provenance-idle">STANDBY</span>
+          <span id="fallback-reason-pill" class="fallback-pill" hidden></span>
+          <span id="analysis-timestamp" class="timestamp-readout">--</span>
+        </div>
+
+        <div class="depth-severity-grid">
+          <div class="depth-readout-card">
+            <span class="metric-kicker">ESTIMATED WATER DEPTH</span>
+            <div class="depth-numbers">
+              <span id="depth-cm-value" class="depth-cm">--</span>
+              <span class="depth-unit">cm</span>
+              <span id="depth-inches-value" class="depth-inches">-- in</span>
+            </div>
+
+            <div class="depth-ruler-wrap" aria-label="Water depth ruler scale from 0 to 100 plus centimeters">
+              <div class="depth-ruler-bar">
+                <div id="depth-fill" class="depth-fill" style="width: 0%;"></div>
+                <span class="ruler-tick" style="left: 10%;" title="10 cm Minimal/Moderate"></span>
+                <span class="ruler-tick" style="left: 30%;" title="30 cm Moderate/Severe"></span>
+                <span class="ruler-tick" style="left: 60%;" title="60 cm Severe/Critical"></span>
+                <div id="depth-needle" class="depth-needle" style="left: 0%;"></div>
+              </div>
+              <div class="ruler-labels">
+                <span>0</span>
+                <span>10</span>
+                <span>30</span>
+                <span>60</span>
+                <span>100+ cm</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="severity-card" class="severity-card" data-tier="0">
+            <div class="severity-top-row">
+              <span class="metric-kicker">FLOOD SEVERITY</span>
+              <span id="severity-tier-badge" class="severity-badge">TIER -- // STANDBY</span>
+            </div>
+            <div class="tier-segments" aria-label="4-tier severity meter">
+              <div class="tier-seg" data-tier="1"><span>Minimal</span></div>
+              <div class="tier-seg" data-tier="2"><span>Moderate</span></div>
+              <div class="tier-seg" data-tier="3"><span>Severe</span></div>
+              <div class="tier-seg" data-tier="4"><span>Critical</span></div>
+            </div>
+            <p id="severity-status-text" class="severity-status">Load a sample or upload a photo to assess severity.</p>
+            <p id="severity-description" class="severity-description">Waiting for calibration output.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vehicle Clearance Grid -->
+      <section class="panel clearance-panel" aria-labelledby="clearance-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="clearance-heading">Vehicle Passability Clearance</h2>
+            <span class="panel-hint">Grounded wading-depth &amp; air-intake thresholds</span>
+          </div>
+          <span class="panel-code">SEC-03 // FLEET</span>
+        </div>
+        <div id="vehicle-clearance-grid" class="clearance-grid">
+          <div class="empty-inline">Awaiting depth calibration for vehicle passability matrix.</div>
+        </div>
+      </section>
+
+      <!-- Secondary Hazards & Observations -->
+      <section class="panel hazards-panel" aria-labelledby="hazards-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="hazards-heading">Secondary Hazards &amp; Observations</h2>
+          </div>
+          <span class="panel-code">SEC-04 // HAZARDS</span>
+        </div>
+        <div id="hazards-list" class="hazard-chips">
+          <span class="empty-inline">No hazards evaluated yet.</span>
+        </div>
+        <div id="visual-observations" class="observations-box">
+          Visual observations from vision model or heuristic calibration will appear here.
+        </div>
+      </section>
+
+      <!-- Reference Objects Breakdown -->
+      <section class="panel anchors-panel" aria-labelledby="anchors-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="anchors-heading">Calibrated Reference Objects</h2>
+            <span class="panel-hint">Hover or click to highlight on canvas</span>
+          </div>
+          <span class="panel-code">SEC-05 // ANCHORS</span>
+        </div>
+        <div id="detected-anchor-summary" class="detected-anchor-summary" hidden></div>
+        <div id="reference-objects-list" class="reference-list">
+          <div class="empty-inline">No calibrated reference objects loaded yet.</div>
+        </div>
+      </section>
+
+      <!-- Advisories -->
+      <section class="panel advisories-panel" aria-labelledby="advisories-heading">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 id="advisories-heading">BBMP &amp; Commuter Advisories</h2>
+          </div>
+          <span class="panel-code">SEC-06 // OPS</span>
+        </div>
+        <div id="advisories-list" class="advisories-list">
+          <div class="empty-inline">Actionable municipal and commuter advisories will display after analysis.</div>
+        </div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

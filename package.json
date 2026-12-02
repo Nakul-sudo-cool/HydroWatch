@@ -1,0 +1,21 @@
+{
+  "name": "hydrowatch",
+  "version": "1.0.0",
+  "description": "HydroWatch — Urban Flood Resilience Platform & Depth Analyzer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify_analyzer.js",
+    "test:unit": "node test/unit_m1.js && node test/unit_m2.js && node test/unit_m3.js"
+  },
+  "keywords": [
+    "hydrowatch",
+    "urban-flood",
+    "depth-calibration",
+    "bengaluru",
+    "ollama",
+    "qwen3.5-vision"
+  ],
+  "author": "",
+  "license": "MIT"
+}

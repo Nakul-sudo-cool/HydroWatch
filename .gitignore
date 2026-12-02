@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment & local overrides
+.env
+.env.local
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Coverage & test artifacts
+coverage/
+tmp/
